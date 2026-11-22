@@ -1,4 +1,4 @@
-<!doctype html><html lang="he" dir="rtl" data-mode="local"><meta charset="utf-8"><meta name="app-build" content="7d3db5b1f1fe"><meta name="viewport" content="width=device-width,initial-scale=1"><title>המסע שלנו | הוצאות הטיול</title><meta name="theme-color" content="#191b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="המסע שלנו"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap"><style>
+<!doctype html><html lang="he" dir="rtl" data-mode="local"><meta charset="utf-8"><meta name="app-build" content="7a44aaf46cf7"><meta name="viewport" content="width=device-width,initial-scale=1"><title>המסע שלנו | הוצאות הטיול</title><meta name="theme-color" content="#191b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="המסע שלנו"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap"><style>
 /* Night-market band on top, calm cards below. Indigo + mango; jade for "owed to you". */
 :root{--font:"Rubik",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;--bg:#f3f4f9;--surface:#fff;--surface-2:#eff0f7;--ink:#171a35;--muted:#6a6f90;--line:#e3e5ef;--brand:#3d35a8;--brand-ink:#fff;--accent:#ffb547;--accent-ink:#2b1d00;--good:#0c9a72;--bad:#d4475d;--soft:#ecebfd;--soft-ink:#3d35a8;--warn-bg:#fff4dc;--warn-ink:#6f4b0c;--band-1:#191b45;--band-2:#4a39ad;--on-band:#fff;--on-band-muted:#cdcaf5;--glass:#ffffff17;--glass-line:#ffffff2b;--shadow:0 1px 2px #1a1d4012,0 10px 28px #1a1d4014;--radius:22px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d0f21;--surface:#171a34;--surface-2:#20244a;--ink:#eceeff;--muted:#9fa4c8;--line:#2a2e57;--brand:#8f85ff;--brand-ink:#0d0f21;--soft:#252957;--soft-ink:#cfcaff;--warn-bg:#352a12;--warn-ink:#ffd690;--band-1:#111231;--band-2:#2e2484;--shadow:0 1px 2px #0007,0 10px 28px #0006;--good:#3fd3a3;--bad:#ff7d90;color-scheme:dark}}
@@ -631,7 +631,8 @@ function rebalance(parts, soFar) {
   const moves = [];
   for (const need of parts.filter(p => p.spent > p.amount)) {
     let gap = need.spent - need.amount;
-    const donors = parts.filter(d => d !== need).map(d => ({ d, give: d.amount * soFar - d.spent })).filter(x => x.give > .5).sort((a, b) => b.give - a.give);
+    // A donor gives only room it is ahead of pace by today, and never money already committed to later days.
+    const donors = parts.filter(d => d !== need).map(d => ({ d, give: Math.min(d.amount * soFar - d.spentSoFar, d.amount - d.spent) })).filter(x => x.give > .5).sort((a, b) => b.give - a.give);
     for (const { d, give } of donors) {
       if (gap <= .005) break;
       const t = Math.min(gap, give);
@@ -651,22 +652,29 @@ function weekStatus(offset = 0) {
   const L = L0 ? { ...L0, amount: wk.budget, parts: L0.parts && Object.fromEntries(Object.entries(L0.parts).map(([k, v]) => [k, v * factor])) } : null;
   const perDay = days.map(d => addUp(items.filter(a => a.date === isoDate(d))));
   const total = perDay.reduce((a, b) => a + b, 0);
-  const parts = L?.parts ? PARTS.filter(p => L.parts[p.key] !== undefined).map(p => ({ ...p, amount: L.parts[p.key], base: L.parts[p.key], spent: addUp(items.filter(a => partOf(L, a.e.category) === p)) })) : [];
+  // Pace looks only at days up to today: nights (or bike days) already paid for later in the week are
+  // committed, so they count in the total and the bar, but not as spending ahead of pace.
+  const upTo = todayIdx === null ? 6 : todayIdx, lastDay = isoDate(days[upTo]);
+  const soFarTotal = perDay.slice(0, upTo + 1).reduce((a, b) => a + b, 0);
+  const parts = L?.parts ? PARTS.filter(p => L.parts[p.key] !== undefined).map(p => {
+    const mine = items.filter(a => partOf(L, a.e.category) === p);
+    return { ...p, amount: L.parts[p.key], base: L.parts[p.key], spent: addUp(mine), spentSoFar: addUp(mine.filter(a => a.date <= lastDay)) };
+  }) : [];
   const moves = L0 && L0.rebalance !== false ? rebalance(parts, todayIdx === null ? 1 : (todayIdx + 1) / 7) : [];
-  return { L, wk, plan, days, todayIdx, perDay, total, parts, moves, exclude: L0?.exclude || [], count: items.length, active: r.active };
+  return { L, wk, plan, days, todayIdx, perDay, total, soFarTotal, parts, moves, exclude: L0?.exclude || [], count: items.length, active: r.active };
 }
 
 function verdict(w) {
-  const { L, total, todayIdx, perDay, parts, days } = w;
+  const { L, total, soFarTotal, todayIdx, perDay, parts, days } = w;
   if (!L) return '';
   if (!w.count) return todayIdx === null ? 'לא נרשמו הוצאות בשבוע הזה.' : 'עוד אין הוצאות השבוע. שבוע חדש, התחלה נקייה.';
-  const sofar = todayIdx === null ? 7 : todayIdx + 1, allowed = L.amount / (w.active || 7), avg = total / sofar;
-  const ratio = total / (L.amount * sofar / 7);
+  const sofar = todayIdx === null ? 7 : todayIdx + 1, allowed = L.amount / (w.active || 7), avg = soFarTotal / sofar;
+  const ratio = soFarTotal / (L.amount * sofar / 7);
   const head = ratio < .75 ? 'קצב מצוין' : ratio <= 1 ? 'קצב טוב' : ratio <= 1.15 ? 'קצת מעל הקצב' : 'מהר מדי';
   const out = [`${head}: ${money(avg)} ליום בממוצע מתוך ${money(allowed)}.`];
-  const peak = perDay.indexOf(Math.max(...perDay));
+  const peak = perDay.indexOf(Math.max(...perDay.slice(0, sofar)));
   if (perDay[peak] > allowed * 1.3) out.push(`יום ${DAY_NAMES[days[peak].getDay()]} היה היקר (${money(perDay[peak])}).`);
-  const behind = parts.map(p => ({ ...p, r: p.amount ? p.spent / (p.amount * sofar / 7) : 0 })).sort((a, b) => b.r - a.r)[0];
+  const behind = parts.map(p => ({ ...p, r: p.amount ? p.spentSoFar / (p.amount * sofar / 7) : 0 })).sort((a, b) => b.r - a.r)[0];
   if (behind && behind.r > 1.1) out.push(`${behind.name} רץ מהר מהתכנון: ${behind.tip}.`);
   else if (ratio > 1) out.push('כדאי לקחת יום או יומיים זולים כדי לחזור לקצב.');
   else if (todayIdx !== null) out.push(`אפשר להמשיך כך. נשארו ${money(Math.max(0, L.amount - total) / (7 - todayIdx))} ליום עד סוף השבוע.`);
