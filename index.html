@@ -1,4 +1,4 @@
-<!doctype html><html lang="he" dir="rtl" data-mode="local"><meta charset="utf-8"><meta name="app-build" content="448e2deccbcc"><meta name="viewport" content="width=device-width,initial-scale=1"><title>המסע שלנו | הוצאות הטיול</title><meta name="theme-color" content="#191b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="המסע שלנו"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap"><style>
+<!doctype html><html lang="he" dir="rtl" data-mode="local"><meta charset="utf-8"><meta name="app-build" content="3b7d5b84f5f2"><meta name="viewport" content="width=device-width,initial-scale=1"><title>המסע שלנו | הוצאות הטיול</title><meta name="theme-color" content="#191b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="המסע שלנו"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap"><style>
 /* Night-market band on top, calm cards below. Indigo + mango; jade for "owed to you". */
 :root{--font:"Rubik",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;--bg:#f3f4f9;--surface:#fff;--surface-2:#eff0f7;--ink:#171a35;--muted:#6a6f90;--line:#e3e5ef;--brand:#3d35a8;--brand-ink:#fff;--accent:#ffb547;--accent-ink:#2b1d00;--good:#0c9a72;--bad:#d4475d;--soft:#ecebfd;--soft-ink:#3d35a8;--warn-bg:#fff4dc;--warn-ink:#6f4b0c;--band-1:#191b45;--band-2:#4a39ad;--on-band:#fff;--on-band-muted:#cdcaf5;--glass:#ffffff17;--glass-line:#ffffff2b;--shadow:0 1px 2px #1a1d4012,0 10px 28px #1a1d4014;--radius:22px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d0f21;--surface:#171a34;--surface-2:#20244a;--ink:#eceeff;--muted:#9fa4c8;--line:#2a2e57;--brand:#8f85ff;--brand-ink:#0d0f21;--soft:#252957;--soft-ink:#cfcaff;--warn-bg:#352a12;--warn-ink:#ffd690;--band-1:#111231;--band-2:#2e2484;--shadow:0 1px 2px #0007,0 10px 28px #0006;--good:#3fd3a3;--bad:#ff7d90;color-scheme:dark}}
@@ -994,16 +994,44 @@ $('chips').onclick = ev => {
 // Shared by default for a new expense in these categories (the motorbike is usually shared with Asia).
 const SHARED_DEFAULT = ['אופנוע'];
 function sharedDefault(cat) { if (!editing && SHARED_DEFAULT.includes(cat)) { form.elements.share.value = '0.5'; form.elements.paidBy.value = 'יפתח'; } }
+// A new accommodation or motorbike entry continues where the last one ended: the first night/day is the
+// first one not yet covered, and the count runs up to tonight (inclusive) so no gap is left uncovered.
+// Accommodation saved without stay dates counts as one night on its payment date; emergencies don't count.
+const CONTINUE_CATS = ['לינה', 'אופנוע'];
+function lastCoveredEnd(cat) {
+  let end = '';
+  for (const e of data.expenses) {
+    if (e.category !== cat || e.status === 'בוטל' || e.emergency) continue;
+    let next = '';
+    if (e.stayFrom && e.nights > 0) { const [y, m, d] = e.stayFrom.split('-').map(Number); next = isoDate(new Date(y, m - 1, d + e.nights)); }
+    else if (cat === 'לינה' && e.date) { const [y, m, d] = e.date.split('-').map(Number); next = isoDate(new Date(y, m - 1, d + 1)); }
+    if (next > end) end = next;
+  }
+  return end;
+}
+let stayTouched = false;
+function suggestStay() {
+  const cat = form.elements.category.value;
+  if (editing || stayTouched || !CONTINUE_CATS.includes(cat)) return;
+  const from = lastCoveredEnd(cat) || today();
+  form.elements.stayFrom.value = from;
+  form.elements.nights.value = from <= today() ? dayCount(from, today()) + 1 : '';
+  calc();
+}
+form.elements.stayFrom.addEventListener('input', () => { stayTouched = true; });
+form.elements.nights.addEventListener('input', () => { stayTouched = true; });
+
 function quickExpense(category, description) {
   openExpense(); form.elements.description.value = description; form.elements.category.value = category;
   if (!lastUse(description)) sharedDefault(category); else form.elements.description.onchange();
-  form.elements.category.value = category; calc(); form.elements.amount.focus();
+  form.elements.category.value = category; suggestStay(); calc(); form.elements.amount.focus();
 }
-form.elements.category.onchange = () => { if (!lastUse(form.elements.description.value.trim())) sharedDefault(form.elements.category.value); calc(); };
+form.elements.category.onchange = () => { if (!lastUse(form.elements.description.value.trim())) sharedDefault(form.elements.category.value); suggestStay(); calc(); };
 function setShare(share) { form.elements.share.value = String(share); calc(); }
 function setPayer(p) { form.elements.paidBy.value = p; calc(); }
 
 function openExpense(id) {
+  stayTouched = false;
   editing = id || null;
   form.reset();
   const country = currentCountry(), currency = COUNTRY_CURRENCY[country] || 'THB';
@@ -1059,6 +1087,7 @@ form.elements.description.onchange = () => {
   form.elements.category.value = prev.category;
   form.elements.share.value = String(prev.share);
   form.elements.paidBy.value = payer(prev);
+  suggestStay();
   calc();
 };
 
