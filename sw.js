@@ -1,5 +1,5 @@
 // Service worker: keeps the page available offline. Data (/api/) is handled by the page itself.
-const CACHE = 'trip-wallet-v3';
+const CACHE = 'trip-wallet-v4';
 // Paths are relative to where the app lives, so it works at the site root and under a sub-path (GitHub Pages).
 const SHELL = ['./', 'manifest.webmanifest', 'icon.svg', 'icon-512.png', 'apple-touch-icon.png'].map(p => new URL(p, self.registration.scope).href);
 
