@@ -1,4 +1,4 @@
-<!doctype html><html lang="he" dir="rtl" data-mode="local"><meta charset="utf-8"><meta name="app-build" content="e5cff088e439"><meta name="viewport" content="width=device-width,initial-scale=1"><title>המסע שלנו | הוצאות הטיול</title><meta name="theme-color" content="#191b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="המסע שלנו"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap"><style>
+<!doctype html><html lang="he" dir="rtl" data-mode="local"><meta charset="utf-8"><meta name="app-build" content="67eeb3618034"><meta name="viewport" content="width=device-width,initial-scale=1"><title>המסע שלנו | הוצאות הטיול</title><meta name="theme-color" content="#191b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="המסע שלנו"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap"><style>
 /* Night-market band on top, calm cards below. Indigo + mango; jade for "owed to you". */
 :root{--font:"Rubik",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;--bg:#f3f4f9;--surface:#fff;--surface-2:#eff0f7;--ink:#171a35;--muted:#5d6283;--line:#e3e5ef;--brand:#3d35a8;--brand-ink:#fff;--accent:#ffb547;--accent-ink:#2b1d00;--good:#06775a;--bad:#c22f48;--bad-ink:#fff;--soft:#ecebfd;--soft-ink:#3d35a8;--warn-bg:#fff4dc;--warn-ink:#6f4b0c;--band-1:#191b45;--band-2:#4a39ad;--on-band:#fff;--on-band-muted:#cdcaf5;--glass:#ffffff17;--glass-line:#ffffff2b;--shadow:0 1px 2px #1a1d4012,0 10px 28px #1a1d4014;--radius:22px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d0f21;--surface:#171a34;--surface-2:#20244a;--ink:#eceeff;--muted:#9fa4c8;--line:#2a2e57;--brand:#8f85ff;--brand-ink:#0d0f21;--soft:#252957;--soft-ink:#cfcaff;--warn-bg:#352a12;--warn-ink:#ffd690;--band-1:#111231;--band-2:#2e2484;--shadow:0 1px 2px #0007,0 10px 28px #0006;--good:#3fd3a3;--bad:#ff7d90;--bad-ink:#2a0710;color-scheme:dark}}
@@ -273,16 +273,16 @@ const catColor = c => CAT_COLORS[c] || '#7c8094';
 const isSettle = e => e.category === SETTLE;
 // A deposit (e.g. for a rented motorbike) is money held, not spent: it is tracked until it comes back.
 const DEPOSIT = 'פיקדון';
-// Budget class: what a payment was FOR, not when it was paid. Flights, lodging, visas, travel insurance and the
-// ski pass belong to the trip even when paid before leaving; gear bought before leaving is preparation; anything
+// Budget class: what a payment was FOR, not when it was paid. Flights, lodging, visas and the ski pass belong
+// to the trip even when paid before leaving; travel insurance is preparation, whenever it is paid; gear bought before leaving is preparation; anything
 // else paid before the trip waits for a decision. A class chosen by hand (budgetClass) always wins.
 const CLASSES = ['טיול', 'הכנה', 'לבדיקה'], REVIEW = 'לבדיקה';
 const TRIP_CATS = ['טיסות', 'לינה', 'ויזות ומסמכים'];
 const paidBefore = e => e.phase === 'הכנה' || !!(e.date && e.date < tripCfg().start);
 function autoClass(e) {
   const d = e.description || '';
+  if (/ביטוח/.test(d)) return ['הכנה', 'ביטוח נסיעות נחשב להכנה'];
   if (TRIP_CATS.includes(e.category)) return ['טיול', 'טיסות, לינה וויזות שייכים לטיול'];
-  if (/ביטוח/.test(d)) return ['טיול', 'ביטוח נסיעות שייך לטיול'];
   if (/סקי.?פס|ski.?pass/i.test(d)) return ['טיול', 'סקי־פס שייך לטיול'];
   if (!paidBefore(e)) return ['טיול', 'נקנה במהלך הטיול'];
   if (e.category === 'ציוד וקניות') return ['הכנה', 'ציוד שנקנה לפני הטיול'];
